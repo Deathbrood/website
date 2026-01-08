@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>physical science finals mastery</title>
+
+<style>
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: #0e1025;
+  color: #fff;
+}
+
+.screen {
+  display: none;
+  padding: 30px;
+  max-width: 1000px;
+  margin: auto;
+}
+
+.active {
+  display: block;
+}
+
+h1, h2, h3 {
+  margin-bottom: 10px;
+}
+
+button {
+  background: #5b7cfa;
+  border: none;
+  padding: 12px 18px;
+  border-radius: 12px;
+  color: white;
+  font-size: 16px;
+  cursor: pointer;
+  margin-top: 12px;
+}
+
+button:hover {
+  background: #4766d4;
+}
+
+.option {
+  background: #1a1f44;
+  padding: 14px;
+  border-radius: 12px;
+  margin: 10px 0;
+  cursor: pointer;
+}
+
+.option:hover {
+  background: #2a3170;
+}
+
+.correct {
+  background: #2ecc71 !important;
+}
+
+.wrong {
+  background: #e74c3c !important;
+}
+
+.progress {
+  opacity: 0.7;
+  margin-top: 12px;
+}
+
+.box {
+  background: #161a3a;
+  padding: 20px;
+  border-radius: 14px;
+  margin-top: 20px;
+}
+</style>
+</head>
+
+<body>
+
+<!-- START -->
+<div id="start" class="screen active">
+  <h1>physical science semester 1 finals</h1>
+  <p>diagnostic kahoot. this adapts everything.</p>
+  <button onclick="startQuiz()">start</button>
+</div>
+
+<!-- QUIZ -->
+<div id="quiz" class="screen">
+  <h2 id="qText"></h2>
+  <div id="qOptions"></div>
+  <div class="progress" id="qProgress"></div>
+</div>
+
+<!-- LESSON -->
+<div id="lesson" class="screen">
+  <h2 id="lessonTitle"></h2>
+  <p id="lessonExplain"></p>
+
+  <div class="box">
+    <h3>practice</h3>
+    <p id="practiceText"></p>
+    <button onclick="nextPractice()">next</button>
+  </div>
+
+  <div class="box">
+    <h3>mastery check</h3>
+    <p id="masteryQ"></p>
+    <div id="masteryOptions"></div>
+  </div>
+</div>
+
+<!-- FINAL -->
+<div id="final" class="screen">
+  <h1>final status</h1>
+  <p id="finalMsg"></p>
+</div>
+
+<script>
+// ---------------- DATA ----------------
+
+let missedConcepts = [];
+let quizIndex = 0;
+let lessonQueue = [];
+let masteryScore = 0;
+
+// DIAGNOSTIC QUIZ — ALL CHAPTERS
+const diagnostic = [
+  // chapter 1
+  {q:"what is science?",o:["guessing","system of knowledge using testing","technology","facts"],a:1,c:"science"},
+  {q:"goal of scientific method?",o:["prove beliefs","test ideas using data","memorize","avoid errors"],a:1,c:"scientific method"},
+  {q:"si unit for temperature?",o:["celsius","fahrenheit","kelvin","degree"],a:2,c:"metric"},
+  {q:"what if data disproves hypothesis?",o:["ignore it","change data","revise hypothesis","stop"],a:2,c:"scientific method"},
+
+  // chapter 2
+  {q:"matter is...",o:["energy","living only","stuff with mass and volume","atoms only"],a:2,c:"matter"},
+  {q:"saltwater is...",o:["compound","element","homogeneous mixture","heterogeneous mixture"],a:2,c:"mixtures"},
+  {q:"rusting iron is...",o:["physical change","chemical change","phase change","mixture"],a:1,c:"chemical change"},
+
+  // chapter 3
+  {q:"gas pressure comes from...",o:["gravity","collisions","weight","heat"],a:1,c:"gas behavior"},
+  {q:"heating gas in rigid container does what?",o:["lower pressure","raise pressure","freeze","lower volume"],a:1,c:"gas laws"},
+  {q:"boiling is...",o:["exothermic","endothermic","neutral","chemical"],a:1,c:"phase change"},
+
+  // chapters 4–5
+  {q:"charge of nucleus?",o:["negative","neutral","positive","varies"],a:2,c:"atomic structure"},
+  {q:"atomic number equals...",o:["neutrons","electrons","protons","mass"],a:2,c:"atomic structure"},
+  {q:"why noble gases inert?",o:["no electrons","full valence shell","heavy","metals"],a:1,c:"periodic table"},
+
+  // chapter 6
+  {q:"ionic bond is...",o:["sharing electrons","losing electrons","electron transfer","nuclear"],a:2,c:"bonding"},
+  {q:"covalent bonds form between...",o:["metals","nonmetals","ions","salts"],a:1,c:"bonding"},
+
+  // chapter 7
+  {q:"law of conservation of energy?",o:["energy created","energy destroyed","energy conserved","energy random"],a:2,c:"reactions"},
+  {q:"combustion reactions are...",o:["endothermic","exothermic","neutral","slow"],a:1,c:"reactions"}
+];
+
+// LESSON CONTENT (CONDENSED BUT COMPLETE)
+const lessons = {
+  "science":{
+    title:"what science actually is",
+    explain:"science is a system of knowledge built through observation, testing, and evidence. technology uses science but is not science itself.",
+    practice:["define science in your own words","why isnt opinion science?"],
+    mastery:{q:"science relies on...",o:["belief","testing","authority","tradition"],a:1}
+  },
+  "scientific method":{
+    title:"scientific method",
+    explain:"the scientific method tests ideas objectively. if results disagree with a hypothesis, the hypothesis changes.",
+    practice:["what happens if data disagrees?","why repeat experiments?"],
+    mastery:{q:"next step after failed hypothesis?",o:["change data","revise hypothesis","ignore","stop"],a:1}
+  },
+  "metric":{
+    title:"metric + si units",
+    explain:"science uses si units: meter, gram, kelvin. prefixes convert by powers of ten.",
+    practice:["1000 m = ? km","why use si units?"],
+    mastery:{q:"si temp unit?",o:["celsius","kelvin","fahrenheit","degree"],a:1}
+  },
+  "matter":{
+    title:"matter basics",
+    explain:"matter has mass and volume. energy and light are not matter.",
+    practice:["why isnt flame matter?","example of matter"],
+    mastery:{q:"matter must have...",o:["energy","mass","life","color"],a:1}
+  },
+  "mixtures":{
+    title:"mixtures",
+    explain:"mixtures are physical combinations. homogeneous look uniform. heterogeneous do not.",
+    practice:["saltwater type?","salad type?"],
+    mastery:{q:"homogeneous mixtures...",o:["look same","bond chemically","separate poorly","react"],a:0}
+  },
+  "chemical change":{
+    title:"chemical vs physical changes",
+    explain:"chemical changes alter composition. physical changes do not.",
+    practice:["rusting?","melting ice?"],
+    mastery:{q:"chemical change example?",o:["cut paper","rust","freeze","boil"],a:1}
+  },
+  "gas behavior":{
+    title:"gas behavior",
+    explain:"gas pressure comes from particle collisions. faster motion = higher pressure.",
+    practice:["what increases pressure?","what slows particles?"],
+    mastery:{q:"pressure caused by...",o:["heat","collisions","weight","mass"],a:1}
+  },
+  "gas laws":{
+    title:"gas laws",
+    explain:"at constant volume, raising temperature raises pressure.",
+    practice:["t up = p?","v constant means what?" ],
+    mastery:{q:"heated rigid container?",o:["lower p","higher p","same p","freeze"],a:1}
+  },
+  "phase change":{
+    title:"phase changes",
+    explain:"endothermic absorbs energy. exothermic releases energy.",
+    practice:["boiling?","freezing?"],
+    mastery:{q:"boiling is...",o:["exo","endo","chemical","neutral"],a:1}
+  },
+  "atomic structure":{
+    title:"atomic structure",
+    explain:"nucleus is positive. protons define element. electrons equal protons if neutral.",
+    practice:["atomic number meaning?","why neutral atoms equal?"],
+    mastery:{q:"atomic number equals...",o:["neutrons","protons","mass","electrons only"],a:1}
+  },
+  "periodic table":{
+    title:"periodic table logic",
+    explain:"valence electrons determine reactivity. full shells are stable.",
+    practice:["why halogens reactive?","why noble gases inert?"],
+    mastery:{q:"noble gases inert because...",o:["heavy","full shell","metal","no charge"],a:1}
+  },
+  "bonding":{
+    title:"bonding",
+    explain:"ionic bonds transfer electrons. covalent bonds share electrons.",
+    practice:["metal + nonmetal?","nonmetal + nonmetal?"],
+    mastery:{q:"ionic bond means...",o:["sharing","transfer","mixing","orbit"],a:1}
+  },
+  "reactions":{
+    title:"chemical reactions",
+    explain:"energy is conserved. reactions can be exothermic or endothermic.",
+    practice:["combustion energy?","decomposition type?"],
+    mastery:{q:"energy can be...",o:["created","destroyed","converted","lost"],a:2}
+  }
+};
+
+// ---------------- LOGIC ----------------
+
+function startQuiz(){
+  start.classList.remove("active");
+  quiz.classList.add("active");
+  loadQ();
+}
+
+function loadQ(){
+  let q = diagnostic[quizIndex];
+  qText.textContent = q.q;
+  qOptions.innerHTML = "";
+  q.o.forEach((opt,i)=>{
+    let d=document.createElement("div");
+    d.className="option";
+    d.textContent=opt;
+    d.onclick=()=>checkQ(i,d);
+    qOptions.appendChild(d);
+  });
+  qProgress.textContent=`${quizIndex+1}/${diagnostic.length}`;
+}
+
+function checkQ(i,el){
+  let q = diagnostic[quizIndex];
+  if(i!==q.a){
+    el.classList.add("wrong");
+    missedConcepts.push(q.c);
+  } else {
+    el.classList.add("correct");
+  }
+  setTimeout(()=>{
+    quizIndex++;
+    quizIndex<diagnostic.length?loadQ():startLessons();
+  },700);
+}
+
+function startLessons(){
+  quiz.classList.remove("active");
+  lessonQueue=[...new Set(missedConcepts)];
+  if(lessonQueue.length===0){
+    final.classList.add("active");
+    finalMsg.textContent="you already mastered everything. go ace it.";
+  } else loadLesson();
+}
+
+let practiceIndex=0;
+function loadLesson(){
+  let c = lessonQueue.shift();
+  if(!c){
+    lesson.classList.remove("active");
+    final.classList.add("active");
+    finalMsg.textContent="weak spots eliminated. grade outlook: a.";
+    return;
+  }
+  lesson.dataset.current=c;
+  lessonTitle.textContent=lessons[c].title;
+  lessonExplain.textContent=lessons[c].explain;
+  practiceIndex=0;
+  practiceText.textContent=lessons[c].practice[0];
+  loadMastery();
+  lesson.classList.add("active");
+}
+
+function nextPractice(){
+  let c=lesson.dataset.current;
+  practiceIndex++;
+  if(practiceIndex<lessons[c].practice.length)
+    practiceText.textContent=lessons[c].practice[practiceIndex];
+}
+
+function loadMastery(){
+  let c=lesson.dataset.current;
+  masteryQ.textContent=lessons[c].mastery.q;
+  masteryOptions.innerHTML="";
+  lessons[c].mastery.o.forEach((opt,i)=>{
+    let d=document.createElement("div");
+    d.className="option";
+    d.textContent=opt;
+    d.onclick=()=>{
+      if(i===lessons[c].mastery.a){
+        d.classList.add("correct");
+        setTimeout(loadLesson,600);
+      } else {
+        d.classList.add("wrong");
+      }
+    };
+    masteryOptions.appendChild(d);
+  });
+}
+</script>
+
+</body>
+</html>
